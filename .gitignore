@@ -1,0 +1,42 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyd
+*.so
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Virtual environments
+.jnj/
+
+
+# Environment variable and secret 
+.env
+.env.*
+!.env.example
+
+#IDE 
+.vscode/
+.idea/
+
+#Operating System
+.DS_store
+Thumb.db
+
+# Logs
+*.log
+logs/
+
+#Build output 
+build/
+dist/
+*.engg-info/
+
+# Generated local data 
+data/raw
+data/processed/
+models/
+artifacts/
