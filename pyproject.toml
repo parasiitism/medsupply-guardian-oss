@@ -1,0 +1,72 @@
+[project]
+name = "medsupply-guardian"
+version = "0.1.0"
+description = "Production-oriented healthcare supply-chain intelligence platform built with synthetic and public data."
+readme = "README.md"
+requires-python = ">=3.14,<3.15"
+license = "Apache-2.0"
+authors = [
+    { name = "Paras Nath" }
+]
+keywords = [
+    "healthcare",
+    "supply-chain",
+    "fastapi",
+    "langgraph",
+    "generative-ai"
+]
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "mypy>=2.4.1",
+    "pre-commit>=4.7.0",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.6",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/medsupply_guardian"]
+
+[tool.ruff]
+target-version = "py314"
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = [
+    "E",
+    "F",
+    "I",
+    "B",
+    "UP",
+    "N",
+    "SIM",
+    "RUF"
+]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = [
+    "-ra",
+    "--strict-markers",
+    "--strict-config"
+]
+
+[tool.coverage.run]
+branch = true
+source = ["medsupply_guardian"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = false
+fail_under = 80
