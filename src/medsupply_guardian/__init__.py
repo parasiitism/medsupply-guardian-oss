@@ -1,4 +1,3 @@
-"""
-MedSupply Guardian applicaton package.
-"""
-__version__="0.1.0"
+"""MedSupply Guardian application package."""
+
+__version__ = "0.1.0"

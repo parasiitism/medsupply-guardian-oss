@@ -1,0 +1,64 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: medsupply
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: medsupply-inventory-extractor
+  namespace: medsupply
+spec:
+  schedule: "0 */6 * * *"
+  timeZone: "Etc/UTC"
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 900
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 3600
+      template:
+        spec:
+          restartPolicy: Never
+          securityContext:
+            fsGroup: 10001
+          containers:
+            - name: extractor
+              image: registry.example.com/medsupply-extractor:0.1.0
+              imagePullPolicy: IfNotPresent
+              command:
+                - /app/.venv/bin/python
+                - -m
+                - medsupply_guardian.jobs.extract_inventory
+              env:
+                - name: MSG_SOURCE_DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      name: source-database
+                      key: MSG_SOURCE_DATABASE_URL
+                - name: MSG_EXTRACT_OUTPUT_DIR
+                  value: /data/extracts
+                - name: MSG_EXTRACT_STATE_PATH
+                  value: /data/state/inventory-checkpoint.json
+              resources:
+                requests:
+                  cpu: 100m
+                  memory: 256Mi
+                limits:
+                  cpu: 500m
+                  memory: 512Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                runAsNonRoot: true
+                capabilities:
+                  drop: ["ALL"]
+              volumeMounts:
+                - name: extraction-data
+                  mountPath: /data
+          volumes:
+            - name: extraction-data
+              persistentVolumeClaim:
+                claimName: medsupply-extractor-data
