@@ -49,6 +49,8 @@ def test_inventory_api_returns_database_records(monkeypatch) -> None:
 
     with TestClient(app) as client:
         response = client.get("/api/v1/inventory")
+        item_response=client.get("/api/v1/inventory/1")
+        missing_response=client.get("/api/v1/inventory/999")
 
     assert response.status_code == 200
 
@@ -58,6 +60,10 @@ def test_inventory_api_returns_database_records(monkeypatch) -> None:
     assert records[0]["item_code"] == "SYN-GLOVE-001"
     assert records[0]["quantity"] == 240
 
+    assert item_response.status_code==200
+    assert item_response.json()["item_code"]=="SYN-GLOVE-001"
+    assert missing_response.status_code==404
+    assert missing_response.json()["error"]["code"] == "INVENTORY_NOT_FOUND"
 
 def test_inventory_api_returns_503_when_database_is_not_configured() -> None:
     settings = Settings(
