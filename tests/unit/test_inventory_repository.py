@@ -3,8 +3,13 @@ from collections.abc import Iterator
 import pytest
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Engine
-
-from medsupply_guardian.repositories.inventory import list_inventory,get_inventory_by_id
+from medsupply_guardian.schemas.inventory import InventoryCreate,InventoryQuantityUpdate
+from medsupply_guardian.repositories.inventory import (
+            list_inventory,
+            get_inventory_by_id,
+            create_inventory_record,
+            update_inventory_quantity,
+) 
 
 
 @pytest.fixture
@@ -78,3 +83,52 @@ def test_get_inventory_by_id_returns_none_when_missing(engine:Engine)->None:
 
 
     assert record is None
+
+def test_create_inventory_record_saves_and_returns_item(engine: Engine) -> None:
+    item = InventoryCreate(
+        item_code="SYN-BANDAGE-001",
+        quantity=50,
+    )
+
+    created = create_inventory_record(engine, item)
+
+    assert created.id is not None
+    assert created.item_code == "SYN-BANDAGE-001"
+    assert created.quantity == 50
+
+    saved = get_inventory_by_id(engine, created.id)
+
+    assert saved is not None
+    assert saved.item_code == "SYN-BANDAGE-001"
+    assert saved.quantity == 50
+
+def test_update_inventory_quantity_saves_new_quantity(engine: Engine) -> None:
+    created = create_inventory_record(
+        engine,
+        InventoryCreate(item_code="SYN-BANDAGE-001", quantity=50),
+    )
+
+    updated = update_inventory_quantity(
+        engine,
+        item_id=created.id,
+        update=InventoryQuantityUpdate(quantity=35),
+    )
+
+    assert updated is not None
+    assert updated.id == created.id
+    assert updated.quantity == 35
+
+    saved = get_inventory_by_id(engine, created.id)
+
+    assert saved is not None
+    assert saved.quantity == 35
+
+
+def test_update_inventory_quantity_returns_none_when_missing(engine: Engine) -> None:
+    updated = update_inventory_quantity(
+        engine,
+        item_id=999,
+        update=InventoryQuantityUpdate(quantity=35),
+    )
+
+    assert updated is None

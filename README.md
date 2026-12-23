@@ -5,6 +5,47 @@ The included demo reads a synthetic PostgreSQL `inventory` table incrementally,
 writes newline-delimited JSON (NDJSON), and persists a checkpoint so a later run
 does not re-export the same records.
 
+## Current LangGraph workflows
+
+The project currently contains two separate workflows. Both take synthetic
+`quantity` and `threshold` values as input; neither reads from the database or
+changes inventory.
+
+### Rule-based workflow
+
+```mermaid
+flowchart LR
+    S([START]) --> A[check_stock: compare quantity and threshold]
+    A --> B[create_message: generate a fixed explanation]
+    B --> E([END])
+```
+
+The `check_stock` node uses Python rules. This workflow does not call an AI model.
+
+### AI explanation workflow
+
+```mermaid
+flowchart LR
+    S([START]) --> A[check_stock: apply the same Python rule]
+    A --> B[create_ai_message: request an explanation]
+    B --> E([END])
+    B -. model call .-> O[Local Ollama: qwen2.5:1.5b]
+    O -. model response .-> B
+```
+
+The Python rule determines the stock status; the local model explains the
+provided facts. Model output may be incorrect and requires human review. This is
+an AI-assisted workflow, not yet a multi-agent system or a medical decision tool.
+
+To try it locally, install and run Ollama, download `qwen2.5:1.5b`, and run:
+
+```powershell
+uv run python scripts/run_ai_stock_workflow.py
+```
+
+Use synthetic data for this demo. Tests mock the model; they do not require a
+running Ollama service.
+
 ## Local Docker demo
 
 Prerequisites: Docker Desktop or another Docker Compose-compatible container engine.

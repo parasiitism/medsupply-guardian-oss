@@ -51,6 +51,30 @@ def test_inventory_api_returns_database_records(monkeypatch) -> None:
         response = client.get("/api/v1/inventory")
         item_response=client.get("/api/v1/inventory/1")
         missing_response=client.get("/api/v1/inventory/999")
+        created_response = client.post(
+            "/api/v1/inventory", json={"item_code": "SYN-BANDAGE-001", "quantity": 50}
+        )
+        assert created_response.status_code == 201
+        saved_response = client.get(f"/api/v1/inventory/{created_response.json()['id']}")
+        invalid_response = client.post(
+            "/api/v1/inventory", json={"item_code": "SYN-INVALID", "quantity": -1}
+        )
+
+        updated_response=client.patch(
+            "/api/v1/inventory/1",
+            json={"quantity":35},
+        )
+        read_after_update=client.get("/api/v1/inventory/1")
+        missing_update_response=client.patch(
+            "/api/v1/inventory/999",
+            json={"quantity":35},
+        )
+
+        invalid_update_response=client.patch(
+            "/api/v1/inventory/1",
+            json={"quantity":-1},
+        )
+        read_after_invalid_update = client.get("/api/v1/inventory/1")
 
     assert response.status_code == 200
 
@@ -64,6 +88,23 @@ def test_inventory_api_returns_database_records(monkeypatch) -> None:
     assert item_response.json()["item_code"]=="SYN-GLOVE-001"
     assert missing_response.status_code==404
     assert missing_response.json()["error"]["code"] == "INVENTORY_NOT_FOUND"
+    assert created_response.json()["item_code"] == "SYN-BANDAGE-001"
+    assert created_response.json()["quantity"] == 50
+    assert saved_response.status_code == 200
+    assert saved_response.json()["item_code"] == "SYN-BANDAGE-001"
+    assert invalid_response.status_code == 422
+
+    assert updated_response.status_code == 200
+    assert updated_response.json()["quantity"] == 35
+
+    assert read_after_update.status_code == 200
+    assert read_after_update.json()["quantity"] == 35
+
+    assert missing_update_response.status_code == 404
+    assert missing_update_response.json()["error"]["code"] == "INVENTORY_NOT_FOUND"
+
+    assert invalid_update_response.status_code == 422
+    assert read_after_invalid_update.json()["quantity"] == 35
 
 def test_inventory_api_returns_503_when_database_is_not_configured() -> None:
     settings = Settings(
@@ -74,6 +115,10 @@ def test_inventory_api_returns_503_when_database_is_not_configured() -> None:
 
     with TestClient(app) as client:
         response = client.get("/api/v1/inventory")
+        create_response = client.post(
+            "/api/v1/inventory", json={"item_code": "SYN-BANDAGE-001", "quantity": 50}
+        )
 
     assert response.status_code == 503
     assert response.json()["detail"] == "Source database is not configured."
+    assert create_response.status_code == 503
