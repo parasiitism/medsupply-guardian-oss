@@ -1,5 +1,5 @@
 from datetime import datetime
-
+from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -28,3 +28,13 @@ class InventoryQuantityUpdate(BaseModel):
     """
     model_config=ConfigDict(extra="forbid")
     quantity:int=Field(ge=0)
+
+class StockAnalysisResponse(BaseModel):
+    """The result of analyzing one inventory item."""
+
+    item_id: int
+    item_code: str
+    quantity: int = Field(ge=0)
+    threshold: int = Field(ge=0)
+    status: Literal["low_stock", "stock_ok"]
+    explanation: str 

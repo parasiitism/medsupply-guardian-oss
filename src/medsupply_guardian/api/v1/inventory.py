@@ -11,7 +11,11 @@ from medsupply_guardian.schemas.inventory import (
     InventoryCreate,
     InventoryRecord,
     InventoryQuantityUpdate,
+    StockAnalysisResponse,
 )
+
+from fastapi import Query
+from medsupply_guardian.agents.ai_stock_workflow import ai_stock_workflow
 
 router = APIRouter()
 
@@ -83,3 +87,48 @@ def update_inventory_item(
         raise InventoryNotFoundError()
 
     return record
+
+@router.post("/inventory/{item_id}/stock-analysis",
+             response_model=StockAnalysisResponse,
+            )
+def analyze_inventory_stock(
+    item_id: int,
+    request: Request,
+    threshold: int = Query(default=50, ge=0),
+) -> dict:
+    """Check an inventory item's stock and generate an explanation."""
+
+    engine = getattr(request.app.state, "source_engine", None)
+
+    if engine is None:
+        raise HTTPException(
+            status_code=503,
+            detail="Source database is not configured.",
+        )
+
+    item = get_inventory_by_id(engine, item_id=item_id)
+
+    if item is None:
+        raise InventoryNotFoundError()
+
+    try:
+        result = ai_stock_workflow.invoke(
+                {
+                    "quantity": item.quantity,
+                    "threshold": threshold,
+                }
+            )
+    except ConnectionError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="The local AI service is unavailable."
+        ) from exc
+
+    return {
+        "item_id": item.id,
+        "item_code": item.item_code,
+        "quantity": item.quantity,
+        "threshold": threshold,
+        "status": result["status"],
+        "explanation": result["message"],
+    }
