@@ -115,3 +115,61 @@ def update_inventory_quantity(
             return None 
 
         return InventoryRecord.model_validate(row)
+def list_low_stock_inventory(
+        engine:Engine,
+        threshold:int,
+)->list[InventoryRecord]:
+    """
+    Return up to 100 items at or below the stock threshold
+    """
+
+    if threshold<0:
+        raise ValueError("Threshold must be non-negative.")
+
+    query = text(
+        """
+        SELECT id, item_code, quantity, updated_at
+        FROM inventory
+        WHERE quantity <= :threshold
+        ORDER BY quantity, id
+        LIMIT 100
+        """
+    )
+
+    with engine.connect() as connection:
+        results=connection.execute(query,{"threshold":threshold})
+        rows=results.mappings().all()
+
+    return [InventoryRecord.model_validate(row) for row in rows]
+
+
+def update_inventory_threshold(
+    engine: Engine,
+    item_id: int,
+    threshold: int,
+) -> int | None:
+    """Save one item's threshold and return it, or None if the item is missing."""
+
+    if threshold < 0:
+        raise ValueError("Threshold must be non-negative.")
+
+    query = text(
+        """
+        UPDATE inventory
+        SET low_stock_threshold = :threshold,
+            updated_at = :updated_at
+        WHERE id = :item_id
+        RETURNING low_stock_threshold
+        """
+    )
+
+    with engine.begin() as connection:
+        result = connection.execute(
+            query,
+            {
+                "item_id": item_id,
+                "threshold": threshold,
+                "updated_at": datetime.now(UTC),
+            },
+        )
+        return result.scalar_one_or_none()

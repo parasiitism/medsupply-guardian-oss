@@ -38,3 +38,12 @@ class StockAnalysisResponse(BaseModel):
     threshold: int = Field(ge=0)
     status: Literal["low_stock", "stock_ok"]
     explanation: str 
+
+class InventoryThresholdUpdate(BaseModel):
+    """
+    A new low-stock threshold for one inventory item.
+    """
+    model_config=ConfigDict(extra="forbid")
+    low_stock_threshold:int=Field(ge=0)
+
+    

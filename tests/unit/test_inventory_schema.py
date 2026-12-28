@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 import pytest
 from pydantic import ValidationError
 
-from medsupply_guardian.schemas.inventory import InventoryRecord,InventoryCreate,InventoryQuantityUpdate
+from medsupply_guardian.schemas.inventory import InventoryRecord,InventoryCreate,InventoryQuantityUpdate, InventoryThresholdUpdate
 
 
 def test_inventory_record_accepts_valid_data() -> None:
@@ -66,3 +66,19 @@ def test_quantity_update_accepts_zero() -> None:
 def test_quantity_update_rejects_negative_quantity() -> None:
     with pytest.raises(ValidationError):
         InventoryQuantityUpdate(quantity=-1)
+
+def test_threshold_update_accepts_positive_value() -> None:
+    update = InventoryThresholdUpdate(low_stock_threshold=20)
+
+    assert update.low_stock_threshold == 20
+
+
+def test_threshold_update_accepts_zero() -> None:
+    update = InventoryThresholdUpdate(low_stock_threshold=0)
+
+    assert update.low_stock_threshold == 0
+
+
+def test_threshold_update_rejects_negative_value() -> None:
+    with pytest.raises(ValidationError):
+        InventoryThresholdUpdate(low_stock_threshold=-1)

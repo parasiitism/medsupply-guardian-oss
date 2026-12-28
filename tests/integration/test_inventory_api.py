@@ -65,6 +65,14 @@ def test_inventory_api_returns_database_records(monkeypatch) -> None:
             json={"quantity":35},
         )
         read_after_update=client.get("/api/v1/inventory/1")
+        low_stock_response=client.get(
+            "/api/v1/inventory/low-stock",
+            params={"threshold":50},
+        )
+        invalid_threshold_response=client.get(
+            "/api/v1/inventory/low-stock",
+            params={"threshold":-1},
+        )
         missing_update_response=client.patch(
             "/api/v1/inventory/999",
             json={"quantity":35},
@@ -106,6 +114,10 @@ def test_inventory_api_returns_database_records(monkeypatch) -> None:
     assert invalid_update_response.status_code == 422
     assert read_after_invalid_update.json()["quantity"] == 35
 
+    assert low_stock_response.status_code == 200
+    assert [item["quantity"] for item in low_stock_response.json()] == [35, 50]
+    assert invalid_threshold_response.status_code == 422
+
 def test_inventory_api_returns_503_when_database_is_not_configured() -> None:
     settings = Settings(
         environment="test",
@@ -122,3 +134,70 @@ def test_inventory_api_returns_503_when_database_is_not_configured() -> None:
     assert response.status_code == 503
     assert response.json()["detail"] == "Source database is not configured."
     assert create_response.status_code == 503
+
+
+def test_update_item_threshold_api(monkeypatch) -> None:
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                """
+                CREATE TABLE inventory (
+                    id INTEGER PRIMARY KEY,
+                    item_code TEXT NOT NULL,
+                    quantity INTEGER NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    low_stock_threshold INTEGER NOT NULL DEFAULT 50
+                )
+                """
+            )
+        )
+        connection.execute(
+            text(
+                """
+                INSERT INTO inventory (id, item_code, quantity, updated_at)
+                VALUES (1, 'SYN-GLOVE-001', 35, '2026-01-01T08:00:00+00:00')
+                """
+            )
+        )
+
+    monkeypatch.setattr(
+        "medsupply_guardian.main.create_source_engine",
+        lambda _settings: engine,
+    )
+
+    settings = Settings(
+        environment="test",
+        source_database_url=SecretStr("sqlite://"),
+    )
+    app = create_app(settings=settings)
+
+    with TestClient(app) as client:
+        response = client.patch(
+            "/api/v1/inventory/1/threshold",
+            json={"low_stock_threshold": 20},
+        )
+        missing = client.patch(
+            "/api/v1/inventory/999/threshold",
+            json={"low_stock_threshold": 20},
+        )
+        invalid = client.patch(
+            "/api/v1/inventory/1/threshold",
+            json={"low_stock_threshold": -1},
+        )
+
+        with engine.connect() as connection:
+            saved = connection.execute(
+                text("SELECT low_stock_threshold FROM inventory WHERE id = 1")
+            ).scalar_one()
+
+    assert response.status_code == 200
+    assert response.json() == {"item_id": 1, "low_stock_threshold": 20}
+    assert saved == 20
+    assert missing.status_code == 404
+    assert invalid.status_code == 422

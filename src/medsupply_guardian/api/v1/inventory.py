@@ -5,13 +5,16 @@ from medsupply_guardian.repositories.inventory import (
     create_inventory_record,
     get_inventory_by_id,
     list_inventory,
+    list_low_stock_inventory,
     update_inventory_quantity,
+    update_inventory_threshold,
 )
 from medsupply_guardian.schemas.inventory import (
     InventoryCreate,
     InventoryRecord,
     InventoryQuantityUpdate,
     StockAnalysisResponse,
+    InventoryThresholdUpdate,
 )
 
 from fastapi import Query
@@ -33,6 +36,24 @@ def get_inventory(request: Request) -> list[InventoryRecord]:
         )
 
     return list_inventory(engine)
+
+@router.get("/inventory/low-stock", response_model=list[InventoryRecord])
+def get_low_stock_inventory(
+    request:Request,
+    threshold: int = Query(default=50,ge=0),
+)->list[InventoryRecord]:
+    """
+    Return items at or below the requested stock threshold
+    """
+    engine=getattr(request.app.state,"source_engine",None)
+
+    if engine is None:
+        raise HTTPException(
+            status_code=503,
+            detail="Source database is not configured.",
+        )
+    return list_low_stock_inventory(engine,threshold=threshold)
+
 
 @router.get("/inventory/{item_id}",response_model=InventoryRecord)
 def get_inventory_item(item_id: int, request: Request) -> InventoryRecord:
@@ -63,7 +84,6 @@ def create_inventory_item(item: InventoryCreate, request: Request) -> InventoryR
         raise HTTPException(status_code=503, detail="Source database is not configured.")
 
     return create_inventory_record(engine, item)
-
 @router.patch("/inventory/{item_id}",response_model=InventoryRecord)
 def update_inventory_item(
     item_id:int,
@@ -131,4 +151,36 @@ def analyze_inventory_stock(
         "threshold": threshold,
         "status": result["status"],
         "explanation": result["message"],
+    }
+
+
+@router.patch("/inventory/{item_id}/threshold")
+def update_item_threshold(
+    item_id:int,
+    update:InventoryThresholdUpdate,
+    request:Request,
+)->dict:
+    """
+    Update the low-stock threshold for one inventory item.
+    """
+    engine=getattr(request.app.state,"source_engine",None)
+
+    if engine is None:
+        raise HTTPException(
+            status_code=503,
+            detail="Source database is not configured."
+        )
+
+    saved_threshold=update_inventory_threshold(
+        engine=engine,
+        item_id=item_id,
+        threshold=update.low_stock_threshold,
+    )
+
+    if saved_threshold is None:
+        raise InventoryNotFoundError()
+
+    return {
+        "item_id":item_id,
+        "low_stock_threshold":saved_threshold,
     }

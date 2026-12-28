@@ -9,6 +9,8 @@ from medsupply_guardian.repositories.inventory import (
             get_inventory_by_id,
             create_inventory_record,
             update_inventory_quantity,
+            list_low_stock_inventory,
+            update_inventory_threshold,
 ) 
 
 
@@ -132,3 +134,70 @@ def test_update_inventory_quantity_returns_none_when_missing(engine: Engine) -> 
     )
 
     assert updated is None
+
+def test_list_low_stock_inventory_filters_and_orders_items(engine: Engine) -> None:
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                """
+                INSERT INTO inventory (id, item_code, quantity, updated_at)
+                VALUES
+                    (1, 'SYN-GLOVE-001', 50, '2026-01-01T08:00:00+00:00'),
+                    (2, 'SYN-MASK-001', 75, '2026-01-01T08:00:00+00:00'),
+                    (3, 'SYN-BANDAGE-001', 10, '2026-01-01T08:00:00+00:00')
+                """
+            )
+        )
+
+    records = list_low_stock_inventory(engine, threshold=50)
+
+    assert [record.item_code for record in records] == [
+        "SYN-BANDAGE-001",
+        "SYN-GLOVE-001",
+    ]
+    assert [record.quantity for record in records] == [10, 50]
+
+
+def test_update_inventory_threshold_saves_value(engine: Engine) -> None:
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "ALTER TABLE inventory "
+                "ADD COLUMN low_stock_threshold INTEGER NOT NULL DEFAULT 50"
+            )
+        )
+        connection.execute(
+            text(
+                """
+                INSERT INTO inventory (id, item_code, quantity, updated_at)
+                VALUES (1, 'SYN-GLOVE-001', 35, '2026-01-01T08:00:00+00:00')
+                """
+            )
+        )
+
+    result = update_inventory_threshold(engine, item_id=1, threshold=20)
+
+    assert result == 20
+
+    with engine.connect() as connection:
+        saved = connection.execute(
+            text("SELECT low_stock_threshold FROM inventory WHERE id = 1")
+        ).scalar_one()
+
+    assert saved == 20
+
+
+def test_update_inventory_threshold_returns_none_for_missing_item(
+    engine: Engine,
+) -> None:
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "ALTER TABLE inventory "
+                "ADD COLUMN low_stock_threshold INTEGER NOT NULL DEFAULT 50"
+            )
+        )
+
+    result = update_inventory_threshold(engine, item_id=999, threshold=20)
+
+    assert result is None
