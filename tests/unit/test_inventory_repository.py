@@ -137,6 +137,7 @@ def test_update_inventory_quantity_returns_none_when_missing(engine: Engine) -> 
 
 def test_list_low_stock_inventory_filters_and_orders_items(engine: Engine) -> None:
     with engine.begin() as connection:
+        connection.execute(text("ALTER TABLE inventory ADD COLUMN low_stock_threshold INTEGER NOT NULL DEFAULT 50"))
         connection.execute(
             text(
                 """
@@ -156,6 +157,19 @@ def test_list_low_stock_inventory_filters_and_orders_items(engine: Engine) -> No
         "SYN-GLOVE-001",
     ]
     assert [record.quantity for record in records] == [10, 50]
+
+
+def test_low_stock_uses_each_items_saved_threshold(engine: Engine) -> None:
+    with engine.begin() as connection:
+        connection.execute(text("ALTER TABLE inventory ADD COLUMN low_stock_threshold INTEGER NOT NULL DEFAULT 50"))
+        connection.execute(text("""
+            INSERT INTO inventory (id, item_code, quantity, updated_at, low_stock_threshold)
+            VALUES (1, 'SYN-A', 30, '2026-01-01T08:00:00+00:00', 20),
+                   (2, 'SYN-B', 30, '2026-01-01T08:00:00+00:00', 30)
+        """))
+    assert [item.item_code for item in list_low_stock_inventory(engine)] == ['SYN-B']
+    assert update_inventory_threshold(engine, item_id=1, threshold=30) == 30
+    assert [item.item_code for item in list_low_stock_inventory(engine)] == ['SYN-A', 'SYN-B']
 
 
 def test_update_inventory_threshold_saves_value(engine: Engine) -> None:

@@ -40,10 +40,10 @@ def get_inventory(request: Request) -> list[InventoryRecord]:
 @router.get("/inventory/low-stock", response_model=list[InventoryRecord])
 def get_low_stock_inventory(
     request:Request,
-    threshold: int = Query(default=50,ge=0),
+    threshold: int | None = Query(default=None,ge=0),
 )->list[InventoryRecord]:
     """
-    Return items at or below the requested stock threshold
+    Use each item's threshold unless a shared override is supplied.
     """
     engine=getattr(request.app.state,"source_engine",None)
 

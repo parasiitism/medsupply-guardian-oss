@@ -117,20 +117,20 @@ def update_inventory_quantity(
         return InventoryRecord.model_validate(row)
 def list_low_stock_inventory(
         engine:Engine,
-        threshold:int,
+        threshold:int | None = None,
 )->list[InventoryRecord]:
     """
     Return up to 100 items at or below the stock threshold
     """
 
-    if threshold<0:
+    if threshold is not None and threshold<0:
         raise ValueError("Threshold must be non-negative.")
 
     query = text(
         """
         SELECT id, item_code, quantity, updated_at
         FROM inventory
-        WHERE quantity <= :threshold
+        WHERE quantity <= COALESCE(:threshold, low_stock_threshold)
         ORDER BY quantity, id
         LIMIT 100
         """

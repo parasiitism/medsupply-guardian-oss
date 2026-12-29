@@ -2,6 +2,7 @@ CREATE TABLE inventory (
     id BIGSERIAL PRIMARY KEY,
     item_code TEXT NOT NULL,
     quantity INTEGER NOT NULL CHECK (quantity >= 0),
+    low_stock_threshold INTEGER NOT NULL DEFAULT 50 CHECK (low_stock_threshold >= 0),
     updated_at TIMESTAMPTZ NOT NULL
 );
 

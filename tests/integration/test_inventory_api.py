@@ -22,7 +22,8 @@ def test_inventory_api_returns_database_records(monkeypatch) -> None:
                     id INTEGER PRIMARY KEY,
                     item_code TEXT NOT NULL,
                     quantity INTEGER NOT NULL,
-                    updated_at TEXT NOT NULL
+                    updated_at TEXT NOT NULL,
+                    low_stock_threshold INTEGER NOT NULL DEFAULT 50
                 )
                 """
             )
@@ -182,6 +183,8 @@ def test_update_item_threshold_api(monkeypatch) -> None:
             "/api/v1/inventory/1/threshold",
             json={"low_stock_threshold": 20},
         )
+        after_update = client.get("/api/v1/inventory/low-stock")
+        override = client.get("/api/v1/inventory/low-stock", params={"threshold": 35})
         missing = client.patch(
             "/api/v1/inventory/999/threshold",
             json={"low_stock_threshold": 20},
@@ -199,5 +202,7 @@ def test_update_item_threshold_api(monkeypatch) -> None:
     assert response.status_code == 200
     assert response.json() == {"item_id": 1, "low_stock_threshold": 20}
     assert saved == 20
+    assert after_update.json() == []
+    assert [item["id"] for item in override.json()] == [1]
     assert missing.status_code == 404
     assert invalid.status_code == 422
