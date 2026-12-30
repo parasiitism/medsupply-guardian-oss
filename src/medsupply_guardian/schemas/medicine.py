@@ -22,3 +22,8 @@ class MedicineBatchSave(BaseModel):
     batch_number: str = Field(min_length=1, max_length=100)
     quantity: int = Field(ge=0)
     expiry_date: date
+
+class MedicineBatchRecord(MedicineBatchSave):
+    """A saved batch, including its database ID."""
+
+    id: int
